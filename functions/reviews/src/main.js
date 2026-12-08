@@ -105,26 +105,40 @@ const submitReview = async ({ databases, storage }, body) => {
   return { $id: reviewDoc.$id, status: "pending" };
 };
 
+const imagePermissions = (doc) => (doc.approved === true ? [Permission.read(Role.any())] : []);
+
+const getReview = (databases, documentId) =>
+  databases.getDocument({
+    databaseId: DATABASE_ID,
+    collectionId: REVIEWS_COLLECTION_ID,
+    documentId,
+  });
+
 // Triggered by review update events: only approved reviews get a public photo.
-// The review is re-read from the database so a forged event body cannot unlock a file.
+// The review is re-read from the database so a forged event body cannot unlock a file,
+// and re-checked after the write so a concurrent (un)approval cannot leave a stale grant.
 const syncImageVisibility = async ({ databases, storage }, body) => {
   if (!body || typeof body.$id !== "string") {
     return { synced: false };
   }
-  const doc = await databases.getDocument({
-    databaseId: DATABASE_ID,
-    collectionId: REVIEWS_COLLECTION_ID,
-    documentId: body.$id,
-  });
+  let doc = await getReview(databases, body.$id);
   if (typeof doc.imageId !== "string" || !doc.imageId) {
     return { synced: false };
   }
-  await storage.updateFile({
-    bucketId: STORAGE_BUCKET_ID,
-    fileId: doc.imageId,
-    permissions: doc.approved === true ? [Permission.read(Role.any())] : [],
-  });
-  return { synced: true };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const approved = doc.approved === true;
+    await storage.updateFile({
+      bucketId: STORAGE_BUCKET_ID,
+      fileId: doc.imageId,
+      permissions: imagePermissions(doc),
+    });
+    doc = await getReview(databases, body.$id);
+    if ((doc.approved === true) === approved) {
+      return { synced: true };
+    }
+  }
+  await storage.updateFile({ bucketId: STORAGE_BUCKET_ID, fileId: doc.imageId, permissions: [] });
+  return { synced: false };
 };
 
 export default async ({ req, res, error }) => {
