@@ -175,7 +175,7 @@ Reviews never touch the `reviews` collection or `review-images` bucket from the 
 - `GET` returns the 20 newest approved reviews with public fields only (no email).
 - `POST` validates the review (rating 1-5, length limits), checks the optional image's magic bytes (JPG/PNG/WebP, max 5 MB), stores it with `approved: false` and a server `createdAt`, and keeps the reviewer's email in the private `review-emails` collection.
 
-Approve a review by setting `approved` to `true` in the Appwrite console. Deploy the function with `appwrite push functions`.
+Uploaded photos start private. Approve a review by setting `approved` to `true` in the Appwrite console; the Function runs on that update event and makes the review photo publicly readable (and private again if the review is unapproved). Deploy the function with `appwrite push functions`.
 
 ---
 

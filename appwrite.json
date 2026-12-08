@@ -7,7 +7,7 @@
       "name": "reviews",
       "runtime": "node-22",
       "execute": ["any"],
-      "events": [],
+      "events": ["databases.dwali-db.collections.reviews.documents.*.update"],
       "schedule": "",
       "timeout": 15,
       "enabled": true,

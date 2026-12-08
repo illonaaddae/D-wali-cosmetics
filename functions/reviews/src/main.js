@@ -56,7 +56,7 @@ const submitReview = async ({ databases, storage }, body) => {
       bucketId: STORAGE_BUCKET_ID,
       fileId: ID.unique(),
       file: InputFile.fromBuffer(image.buffer, `review.${image.extension}`),
-      permissions: [Permission.read(Role.any())],
+      permissions: [],
     });
     imageId = file.$id;
   }
@@ -105,9 +105,35 @@ const submitReview = async ({ databases, storage }, body) => {
   return { $id: reviewDoc.$id, status: "pending" };
 };
 
+// Triggered by review update events: only approved reviews get a public photo.
+// The review is re-read from the database so a forged event body cannot unlock a file.
+const syncImageVisibility = async ({ databases, storage }, body) => {
+  if (!body || typeof body.$id !== "string") {
+    return { synced: false };
+  }
+  const doc = await databases.getDocument({
+    databaseId: DATABASE_ID,
+    collectionId: REVIEWS_COLLECTION_ID,
+    documentId: body.$id,
+  });
+  if (typeof doc.imageId !== "string" || !doc.imageId) {
+    return { synced: false };
+  }
+  await storage.updateFile({
+    bucketId: STORAGE_BUCKET_ID,
+    fileId: doc.imageId,
+    permissions: doc.approved === true ? [Permission.read(Role.any())] : [],
+  });
+  return { synced: true };
+};
+
 export default async ({ req, res, error }) => {
   try {
     const services = createServices(req);
+
+    if (req.headers["x-appwrite-trigger"] === "event") {
+      return res.json(await syncImageVisibility(services, parseBody(req)));
+    }
 
     if (req.method === "GET") {
       return res.json({ reviews: await listApproved(services) });
