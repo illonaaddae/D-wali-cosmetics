@@ -68,8 +68,10 @@ const Reviews = ({ onOpenReviewModal }) => {
   }, []);
 
   const getInitials = useCallback((name) => {
+    if (typeof name !== "string" || !name.trim()) return "?";
     return name
-      .split(" ")
+      .trim()
+      .split(/\s+/)
       .map((n) => n[0])
       .join("")
       .toUpperCase();

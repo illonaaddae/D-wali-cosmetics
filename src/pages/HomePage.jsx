@@ -40,21 +40,17 @@ function HomePage() {
 
   const handleSubmitReview = useCallback(async (reviewData) => {
     try {
-      let imageId = "";
-      if (reviewData.imageFile) {
-        imageId = await reviewsApi.uploadImage(reviewData.imageFile);
-      }
-      await reviewsApi.create({
+      await reviewsApi.submit({
         name: reviewData.name,
         email: reviewData.email,
         rating: reviewData.rating,
         title: reviewData.title,
         review: reviewData.review,
-        imageId,
+        imageFile: reviewData.imageFile,
       });
       return true;
     } catch (error) {
-      throw new Error("Failed to submit review. Please try again.");
+      throw new Error(error.message || "Failed to submit review. Please try again.");
     }
   }, []);
 
