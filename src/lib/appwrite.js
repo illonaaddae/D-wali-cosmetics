@@ -1,4 +1,4 @@
-import { Client, Databases, Storage, ID, Query } from "appwrite";
+import { Client, Databases, Functions, ExecutionMethod, ID } from "appwrite";
 
 // Appwrite Configuration
 const client = new Client();
@@ -8,74 +8,75 @@ client
   .setProject("6958431a0019cea078d0"); // D-Wali Cosmetics Project ID
 
 export const databases = new Databases(client);
-export const storage = new Storage(client);
+export const functions = new Functions(client);
 
 // Database and Collection IDs
 export const DATABASE_ID = "dwali-db";
 export const REVIEWS_COLLECTION_ID = "reviews";
 export const CONTACTS_COLLECTION_ID = "contacts";
 export const STORAGE_BUCKET_ID = "review-images";
+export const REVIEWS_FUNCTION_ID = "reviews";
 
 // Helper function to generate unique IDs
 export const generateId = () => ID.unique();
 
-// Reviews API
+const readFileAsBase64 = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+
+const executeReviewsFunction = async (method, body) => {
+  const execution = await functions.createExecution({
+    functionId: REVIEWS_FUNCTION_ID,
+    body: body ? JSON.stringify(body) : undefined,
+    async: false,
+    xpath: "/",
+    method,
+    headers: { "content-type": "application/json" },
+  });
+  let data = {};
+  try {
+    data = JSON.parse(execution.responseBody || "{}");
+  } catch {
+    data = {};
+  }
+  if (execution.responseStatusCode >= 400) {
+    throw new Error(data.error || "Review request failed");
+  }
+  return data;
+};
+
+// Reviews API: all review reads and writes go through the reviews Appwrite
+// Function, which validates input, keeps emails private and enforces moderation.
 export const reviewsApi = {
-  // Create a new review
-  create: async (reviewData) => {
+  // Submit a review (and optional image) for moderation
+  submit: async ({ name, email, rating, title, review, imageFile }) => {
     try {
-      const response = await databases.createDocument(
-        DATABASE_ID,
-        REVIEWS_COLLECTION_ID,
-        generateId(),
-        {
-          name: reviewData.name,
-          email: reviewData.email,
-          rating: reviewData.rating,
-          title: reviewData.title,
-          review: reviewData.review,
-          imageId: reviewData.imageId || "",
-          approved: true, // Auto-approve reviews (change to false for moderation)
-          createdAt: new Date().toISOString(),
-        }
-      );
-      return response;
+      const image = imageFile ? await readFileAsBase64(imageFile) : undefined;
+      return await executeReviewsFunction(ExecutionMethod.POST, {
+        name,
+        email,
+        rating,
+        title,
+        review,
+        image,
+      });
     } catch (error) {
-      console.error("Error creating review:", error);
+      console.error("Error submitting review:", error);
       throw error;
     }
   },
 
-  // Get all approved reviews
+  // Get approved reviews (public fields only)
   getApproved: async () => {
     try {
-      const response = await databases.listDocuments(
-        DATABASE_ID,
-        REVIEWS_COLLECTION_ID,
-        [
-          Query.equal("approved", true),
-          Query.orderDesc("createdAt"),
-          Query.limit(20),
-        ]
-      );
-      return response.documents;
+      const data = await executeReviewsFunction(ExecutionMethod.GET);
+      return Array.isArray(data.reviews) ? data.reviews : [];
     } catch (error) {
       console.error("Error fetching reviews:", error);
-      throw error;
-    }
-  },
-
-  // Upload review image and return file ID
-  uploadImage: async (file) => {
-    try {
-      const response = await storage.createFile(
-        STORAGE_BUCKET_ID,
-        generateId(),
-        file
-      );
-      return response.$id; // Return file ID, not URL
-    } catch (error) {
-      console.error("Error uploading image:", error);
       throw error;
     }
   },

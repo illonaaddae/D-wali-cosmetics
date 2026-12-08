@@ -1,0 +1,10 @@
+{
+  "name": "dwali-reviews-function",
+  "version": "1.0.0",
+  "description": "Server boundary for D-Wali review submission, image upload and public listing",
+  "type": "module",
+  "main": "src/main.js",
+  "dependencies": {
+    "node-appwrite": "^20.3.0"
+  }
+}

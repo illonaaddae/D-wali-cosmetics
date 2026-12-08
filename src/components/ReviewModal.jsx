@@ -39,8 +39,8 @@ const ReviewModal = ({ isOpen, onClose, onSubmitReview }) => {
         return;
       }
 
-      if (!file.type.startsWith("image/")) {
-        setError("Please upload an image file");
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+        setError("Please upload a JPG, PNG or WebP image");
         return;
       }
 
@@ -148,7 +148,7 @@ const ReviewModal = ({ isOpen, onClose, onSubmitReview }) => {
                   <i className="fas fa-check-circle"></i>
                 </div>
                 <h4>Thank You!</h4>
-                <p>Your review has been submitted successfully.</p>
+                <p>Your review has been submitted and will appear once approved.</p>
               </motion.div>
             ) : (
               <form className="review-form" onSubmit={handleSubmit}>
@@ -267,7 +267,7 @@ const ReviewModal = ({ isOpen, onClose, onSubmitReview }) => {
                       type="file"
                       id="review-image"
                       ref={fileInputRef}
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp"
                       onChange={handleImageChange}
                       hidden
                     />

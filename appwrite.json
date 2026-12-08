@@ -1,0 +1,21 @@
+{
+  "projectId": "6958431a0019cea078d0",
+  "projectName": "D-Wali Cosmetics",
+  "functions": [
+    {
+      "$id": "reviews",
+      "name": "reviews",
+      "runtime": "node-22",
+      "execute": ["any"],
+      "events": ["databases.dwali-db.collections.reviews.documents.*.update"],
+      "schedule": "0 * * * *",
+      "timeout": 300,
+      "enabled": true,
+      "logging": true,
+      "entrypoint": "src/main.js",
+      "commands": "npm install",
+      "scopes": ["documents.read", "documents.write", "files.read", "files.write"],
+      "path": "functions/reviews"
+    }
+  ]
+}
