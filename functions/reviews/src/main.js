@@ -143,7 +143,8 @@ const syncImageVisibility = async ({ databases, storage }, body) => {
 
 // Scheduled run: make every photo match its review's approval state, which also
 // backfills photos uploaded before photos were private by default.
-const reconcileImageVisibility = async ({ databases, storage }) => {
+const reconcileImageVisibility = async (services) => {
+  const { databases } = services;
   let synced = 0;
   let cursor;
   for (;;) {
@@ -154,11 +155,11 @@ const reconcileImageVisibility = async ({ databases, storage }) => {
       collectionId: REVIEWS_COLLECTION_ID,
       queries,
     });
+    // Sync from a fresh read of each review so a moderation change made during
+    // the scan is not overwritten by the listed snapshot.
     for (const doc of documents) {
-      if (typeof doc.imageId !== "string" || !doc.imageId) continue;
-      await storage
-        .updateFile({ bucketId: STORAGE_BUCKET_ID, fileId: doc.imageId, permissions: imagePermissions(doc) })
-        .then(() => synced++)
+      await syncImageVisibility(services, doc)
+        .then((result) => result.synced && synced++)
         .catch(() => {});
     }
     if (documents.length < 100) break;
