@@ -8,7 +8,7 @@
       "runtime": "node-22",
       "execute": ["any"],
       "events": ["databases.dwali-db.collections.reviews.documents.*.update"],
-      "schedule": "",
+      "schedule": "0 * * * *",
       "timeout": 15,
       "enabled": true,
       "logging": true,

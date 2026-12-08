@@ -141,9 +141,39 @@ const syncImageVisibility = async ({ databases, storage }, body) => {
   return { synced: false };
 };
 
+// Scheduled run: make every photo match its review's approval state, which also
+// backfills photos uploaded before photos were private by default.
+const reconcileImageVisibility = async ({ databases, storage }) => {
+  let synced = 0;
+  let cursor;
+  for (;;) {
+    const queries = [Query.notEqual("imageId", ""), Query.orderAsc("$id"), Query.limit(100)];
+    if (cursor) queries.push(Query.cursorAfter(cursor));
+    const { documents } = await databases.listDocuments({
+      databaseId: DATABASE_ID,
+      collectionId: REVIEWS_COLLECTION_ID,
+      queries,
+    });
+    for (const doc of documents) {
+      if (typeof doc.imageId !== "string" || !doc.imageId) continue;
+      await storage
+        .updateFile({ bucketId: STORAGE_BUCKET_ID, fileId: doc.imageId, permissions: imagePermissions(doc) })
+        .then(() => synced++)
+        .catch(() => {});
+    }
+    if (documents.length < 100) break;
+    cursor = documents[documents.length - 1].$id;
+  }
+  return { synced };
+};
+
 export default async ({ req, res, error }) => {
   try {
     const services = createServices(req);
+
+    if (req.headers["x-appwrite-trigger"] === "schedule") {
+      return res.json(await reconcileImageVisibility(services));
+    }
 
     if (req.headers["x-appwrite-trigger"] === "event") {
       return res.json(await syncImageVisibility(services, parseBody(req)));
