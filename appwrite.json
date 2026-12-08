@@ -9,7 +9,7 @@
       "execute": ["any"],
       "events": ["databases.dwali-db.collections.reviews.documents.*.update"],
       "schedule": "0 * * * *",
-      "timeout": 15,
+      "timeout": 300,
       "enabled": true,
       "logging": true,
       "entrypoint": "src/main.js",

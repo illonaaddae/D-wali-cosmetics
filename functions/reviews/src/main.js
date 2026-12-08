@@ -13,6 +13,7 @@ const REVIEW_EMAILS_COLLECTION_ID =
   process.env.REVIEW_EMAILS_COLLECTION_ID || "review-emails";
 const STORAGE_BUCKET_ID = process.env.STORAGE_BUCKET_ID || "review-images";
 const LIST_LIMIT = 20;
+const SYNC_CONCURRENCY = 10;
 
 const createServices = (req) => {
   const client = new Client()
@@ -157,10 +158,14 @@ const reconcileImageVisibility = async (services) => {
     });
     // Sync from a fresh read of each review so a moderation change made during
     // the scan is not overwritten by the listed snapshot.
-    for (const doc of documents) {
-      await syncImageVisibility(services, doc)
-        .then((result) => result.synced && synced++)
-        .catch(() => {});
+    for (let i = 0; i < documents.length; i += SYNC_CONCURRENCY) {
+      await Promise.all(
+        documents.slice(i, i + SYNC_CONCURRENCY).map((doc) =>
+          syncImageVisibility(services, doc)
+            .then((result) => result.synced && synced++)
+            .catch(() => {})
+        )
+      );
     }
     if (documents.length < 100) break;
     cursor = documents[documents.length - 1].$id;
